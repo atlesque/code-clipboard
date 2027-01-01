@@ -213,6 +213,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     func applicationDidFinishLaunching(_ note: Notification) {
         UserDefaults.standard.register(defaults: ["notify": true])
         Keychain.importTokenFile()
+        installEditMenu()
 
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         setIcon("doc.on.clipboard")
@@ -261,8 +262,37 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             refreshToggles()
         }
 
-        subscriber.start()
-        if topicURL().isEmpty { DispatchQueue.main.async { self.setTopic() } }
+        DispatchQueue.main.async {
+            self.askForMissingSettings()
+            self.subscriber.start()
+        }
+    }
+
+    // First launch: ask for whatever build.sh didn't provide. The token is asked for only once,
+    // since public topics don't need one; it can be set later from the menu.
+    private func askForMissingSettings() {
+        if topicURL().isEmpty { setTopic() }
+        guard !topicURL().isEmpty, !UserDefaults.standard.bool(forKey: "tokenAsked"),
+              Keychain.read("token") == nil else { return }
+        let value = prompt("Paste your ntfy access token (tk_…). It is kept in this Mac's Keychain. "
+            + "Skip this if your topic is public.", "", secure: true, cancel: "Skip")
+        if let value { Keychain.write("token", value.trimmingCharacters(in: .whitespacesAndNewlines)) }
+        UserDefaults.standard.set(true, forKey: "tokenAsked")
+    }
+
+    // Never visible in a menu bar app, but without an Edit menu ⌘V doesn't work in the prompts.
+    private func installEditMenu() {
+        let edit = NSMenu(title: "Edit")
+        edit.addItem(withTitle: "Cut", action: #selector(NSText.cut(_:)), keyEquivalent: "x")
+        edit.addItem(withTitle: "Copy", action: #selector(NSText.copy(_:)), keyEquivalent: "c")
+        edit.addItem(withTitle: "Paste", action: #selector(NSText.paste(_:)), keyEquivalent: "v")
+        edit.addItem(withTitle: "Select All", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
+        let editItem = NSMenuItem()
+        editItem.submenu = edit
+        let main = NSMenu()
+        main.addItem(NSMenuItem()) // the first item is always the app menu
+        main.addItem(editItem)
+        NSApp.mainMenu = main
     }
 
     private func setIcon(_ symbol: String) {
@@ -353,17 +383,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     @objc private func setToken() {
         if let value = prompt("ntfy access token (tk_…). Leave empty to remove.", "", secure: true) {
             Keychain.write("token", value.trimmingCharacters(in: .whitespacesAndNewlines))
+            UserDefaults.standard.set(true, forKey: "tokenAsked")
             reconnect()
         }
     }
 
-    private func prompt(_ message: String, _ value: String, secure: Bool) -> String? {
+    private func prompt(_ message: String, _ value: String, secure: Bool, cancel: String = "Cancel") -> String? {
         NSApp.activate(ignoringOtherApps: true)
         let alert = NSAlert()
         alert.messageText = "Code Clipboard"
         alert.informativeText = message
         alert.addButton(withTitle: "Save")
-        alert.addButton(withTitle: "Cancel")
+        alert.addButton(withTitle: cancel)
         let field: NSTextField = secure ? NSSecureTextField() : NSTextField()
         field.frame = NSRect(x: 0, y: 0, width: 320, height: 24)
         field.stringValue = value
