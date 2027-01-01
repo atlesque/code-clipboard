@@ -29,31 +29,33 @@ git clone https://github.com/atlesque/code-clipboard.git
 ```
 
 ```bash
-cd code-clipboard && cp .env.example .env
+cd code-clipboard && ./build.sh
 ```
 
-Edit `.env`:
+This compiles the single Swift file, signs the app, copies it to `/Applications/Code Clipboard.app`
+and launches it. On first launch:
+
+1. Enter your topic URL.
+2. Paste your access token, or click **Skip** if the topic is public. It is stored in this Mac's Keychain.
+3. Allow notifications when macOS asks.
+
+The menu bar icon's menu should then say **Connected**. You can change both settings later from that
+menu (**Set Topic URL…**, **Set Access Token…**).
+
+To install on another Mac, repeat these steps there. Keep the topic URL and token in your password
+manager so you can paste them in.
+
+### Optional: preset the settings
+
+To skip the questions or change how the app is built, copy `.env.example` to `.env` before running
+`./build.sh`:
 
 | Variable         | Required | Description                                                              |
 | ---------------- | -------- | ------------------------------------------------------------------------ |
-| `NTFY_TOPIC_URL` | yes\*    | Full topic URL, e.g. `https://ntfy.example.com/email-codes`              |
+| `NTFY_TOPIC_URL` | no       | Full topic URL, e.g. `https://ntfy.example.com/email-codes`              |
 | `BUNDLE_ID`      | no       | Your own reverse-DNS id (default `com.example.code-clipboard`); also the Keychain service name |
 | `NTFY_TOKEN`     | no       | Access token for a protected topic; handed to the app once on install    |
 | `SIGN_IDENTITY`  | no       | Code-signing identity; defaults to your first Apple Development / Developer ID certificate, else ad hoc |
-
-\* If you leave it empty, the app asks for the topic URL on first launch.
-
-Then build and install:
-
-```bash
-./build.sh
-```
-
-This compiles the single Swift file, ad-hoc signs the app, copies it to
-`/Applications/Code Clipboard.app` and launches it. Allow notifications when macOS asks.
-
-You can also set or change the topic URL and token later from the menu bar icon
-(**Set Topic URL…**, **Set Access Token…**).
 
 ## Self-hosted ntfy with access control
 
@@ -72,8 +74,9 @@ ntfy access code-clipboard email-codes read-only
 ntfy token add --label "Code Clipboard" code-clipboard
 ```
 
-Put the printed `tk_…` token in `.env` as `NTFY_TOKEN`, or paste it into **Set Access Token…**.
-Remove it from `.env` afterwards; the app keeps its copy in the Keychain.
+Save the printed `tk_…` token in your password manager and paste it when the app asks for it on
+first launch, or later into **Set Access Token…**. If you put it in `.env` as `NTFY_TOKEN` instead,
+remove it after installing; the app keeps its copy in the Keychain.
 
 ## Test it
 
